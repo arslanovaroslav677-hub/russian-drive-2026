@@ -1,0 +1,77 @@
+
+name: Build RUSSIAN DRIVE 2026 EXE
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'RUSSIAN_DRIVE_2026_NATIVE_PC_v2.zip'
+      - '.github/workflows/build-windows.yml'
+
+jobs:
+  build:
+    name: Build Windows Game
+    runs-on: ubuntu-24.04
+
+    container:
+      image: barichello/godot-ci:4.3
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Prepare Godot
+        run: |
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mkdir -p "$HOME/.config"
+          cp -a /root/.config/godot "$HOME/.config/" || true
+          mv /root/.local/share/godot/export_templates/4.3.stable "$HOME/.local/share/godot/export_templates/"
+
+      - name: Extract game
+        run: |
+          unzip RUSSIAN_DRIVE_2026_NATIVE_PC_v2.zip -d extracted
+          ls extracted/RussianDrive2026_Godot
+
+      - name: Create Windows export preset
+        run: |
+          cd extracted/RussianDrive2026_Godot
+          cat > export_presets.cfg <<'EOF'
+          [preset.0]
+          name="Windows Desktop"
+          platform="Windows Desktop"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/RussianDrive2026.exe"
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          debug/export_console_wrapper=false
+          binary_format/architecture="x86_64"
+          EOF
+
+      - name: Import project
+        run: |
+          cd extracted/RussianDrive2026_Godot
+          godot --headless --editor --path . --quit
+
+      - name: Export EXE
+        run: |
+          mkdir -p build
+          cd extracted/RussianDrive2026_Godot
+          godot --headless --path . --export-release "Windows Desktop" "$GITHUB_WORKSPACE/build/RussianDrive2026.exe"
+
+      - name: Upload finished game
+        uses: actions/upload-artifact@v4
+        with:
+          name: RussianDrive2026-Windows
+          path: build/
+          if-no-files-found: error
